@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Drum Machine Matemática - 1280x720</title>
+<style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+        margin: 0; padding: 0;
+        width: 100%; height: 100vh;
+        overflow: hidden;
+        background: #ffffff; color: #000000;
+        font-family: 'Courier New', Courier, monospace;
+    }
+    .app {
+        width: 100%; height: 100vh;
+        padding: 12px 30px;
+        display: flex; flex-direction: column;
+        justify-content: space-between;
+    }
+
+    /* CABECERA */
+    .header {
+        display: flex; justify-content: space-between;
+        align-items: center; height: 56px;
+    }
+    .cargar-group, .musica-group {
+        display: flex; align-items: center; gap: 14px;
+    }
+    .cargar-title, .musica-title {
+        font-size: 24px; font-weight: bold; letter-spacing: 1px;
+    }
+    .load-slot {
+        width: 50px; height: 40px;
+        border: 3px solid #000; border-radius: 10px;
+        background: #fff; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 11px; font-weight: bold;
+        text-align: center; overflow: hidden;
+        padding: 2px; position: relative; touch-action: none;
+    }
+    .load-slot:hover { background: #f2f2f2; }
+    .load-slot input { display: none; }
+
+    .music-slot {
+        width: 62px; height: 42px;
+        border: 3px solid #000; border-radius: 8px;
+        background: #fff; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 11px; font-weight: bold;
+        overflow: hidden; padding: 2px; text-align: center; position: relative;
+    }
+    .music-slot:hover { background: #f2f2f2; }
+    .music-slot input { display: none; }
+
+    .mute-btn {
+        width: 46px; height: 42px;
+        border: 3px solid #000; border-radius: 8px;
+        background: #fff; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+        position: relative; padding: 0;
+    }
+    .mute-btn:hover { background: #f2f2f2; }
+    .mute-btn svg { width: 26px; height: 26px; display: block; }
+    .mute-btn::after {
+        content: '';
+        position: absolute; left: 4px; top: 50%;
+        width: calc(100% - 8px); height: 3px;
+        background: #ff0000;
+        transform: rotate(-45deg); transform-origin: center;
+        display: none; pointer-events: none;
+    }
+    .mute-btn.muted::after { display: block; }
+    .mute-btn.muted svg * { fill: #aaa; }
+
+    .bpm-group {
+        display: flex; align-items: center; gap: 14px;
+    }
+    .bpm-title { font-size: 24px; font-weight: bold; }
+    .bpm-box {
+        width: 70px; height: 40px;
+        border: 3px solid #000; border-radius: 8px;
+        font-family: 'Courier New', Courier, monospace;
+        font-size: 22px; font-weight: bold;
+        text-align: center; outline: none; background: #fff; color: #000;
+    }
+
+    /* ZONA MEDIA */
+    .middle {
+        display: grid; grid-template-columns: 1fr auto 1fr;
+        align-items: center; height: 146px;
+    }
+    .fractions {
+        display: flex; align-items: center; gap: 16px;
+        justify-self: center; margin-right: 16px;
+    }
+    .frac-card {
+        width: 80px; height: 108px;
+        border: 3px solid #000;
+        display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        font-size: 28px; font-weight: bold;
+        cursor: grab; line-height: 1; touch-action: none;
+    }
+    .frac-card:active { cursor: grabbing; }
+    .frac-line {
+        width: 50px; height: 3px; background: #000; margin: 3px 0;
+    }
+    .f-half         { background: #ff1a1a; }
+    .f-quarter      { background: #ffff00; }
+    .f-eighth       { background: #00cc44; }
+    .f-sixteenth    { background: #3333ff; }
+    .f-thirtysecond { background: #b84dff; }
+
+    .transport { display: flex; gap: 14px; align-items: center; }
+    .btn-ctrl {
+        width: 54px; height: 54px;
+        border: 4px solid #000; border-radius: 50%;
+        background: #fff; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+        padding: 0; transition: transform 0.05s, background 0.1s;
+    }
+    .btn-ctrl:active { transform: scale(0.94); }
+    .btn-ctrl.active { background: #000; }
+    .btn-ctrl.active svg * { fill: #fff; stroke: #fff; }
+    .btn-ctrl svg { width: 25px; height: 25px; display: block; }
+
+    /* LIMPIAR, COPIAR, PEGAR */
+    .actions {
+        display: flex; gap: 12px; align-items: flex-start;
+        justify-self: center; margin-left: 30px;
+    }
+    .action { position: relative; }
+    .action-btn, .menu-btn {
+        height: 38px; border: 3px solid #000; background: #fff; color: #000;
+        font-family: 'Courier New', Courier, monospace;
+        font-size: 16px; font-weight: bold; cursor: pointer; padding: 0;
+    }
+    .action-btn { width: 96px; }
+    .menu, .numbers { position: absolute; display: none; z-index: 50; }
+    .menu { top: 35px; left: 0; width: 96px; flex-direction: column; }
+    .menu.open { display: flex; }
+    .menu-row { position: relative; display: flex; flex-direction: column; margin-bottom: -3px; }
+    .numbers { left: 93px; top: 0; }
+    .numbers.open { display: flex; }
+    .numbers .menu-btn { width: 29px; margin-right: -3px; }
+    .action-btn.flash, .menu-btn.flash { background: #000; color: #fff; }
+
+    .bars-selector {
+        display: flex; justify-content: center; align-items: center;
+        gap: 28px; height: 44px;
+    }
+    .bar-btn {
+        width: 44px; height: 38px;
+        border: 3px solid #000; background: #fff;
+        font-family: 'Courier New', Courier, monospace;
+        font-size: 22px; font-weight: bold;
+        cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .bar-btn.selected { background: #000; color: #fff; }
+
+    .drum-machine {
+        display: flex; flex-direction: column;
+        gap: 8px; padding-bottom: 6px;
+    }
+    .voice-row {
+        display: flex; align-items: center; gap: 10px; height: 64px;
+    }
+    .voice-num {
+        width: 42px; height: 42px;
+        border: 3px solid #ff1a1a;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 22px; font-weight: bold; flex-shrink: 0;
+    }
+    .voice-sound {
+        width: 50px; height: 40px;
+        border: 3px solid #000; border-radius: 8px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 10px; font-weight: bold;
+        text-align: center; overflow: hidden;
+        flex-shrink: 0; background: #fff; cursor: pointer;
+    }
+    .voice-sound.selected {
+        border-color: #ff0000;
+        box-shadow: 0 0 0 3px rgba(255,0,0,0.35);
+    }
+
+    .track {
+        position: relative;
+        display: grid; grid-template-columns: repeat(16, 1fr);
+        gap: 4px; width: 100%; height: 44px; align-items: center;
+    }
+    .cell {
+        height: 40px; border: 3px solid #000; border-radius: 8px;
+        background: #fff; position: relative; pointer-events: none;
+    }
+    .cell::after {
+        content: ''; position: absolute;
+        left: 50%; top: 2px; bottom: 2px;
+        border-left: 3px dashed #000;
+        transform: translateX(-50%);
+    }
+    .blocks-layer {
+        position: absolute; top: 0; left: 0;
+        width: 100%; height: 100%; pointer-events: none;
+    }
+    .placed-block {
+        position: absolute; top: 3px; height: 40px;
+        border: 3px solid #000; border-radius: 8px;
+        pointer-events: auto; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 12px; font-weight: bold;
+        overflow: hidden; z-index: 2; touch-action: none;
+    }
+    .placed-block.selected {
+        border-color: #ff0000;
+        box-shadow: 0 0 0 3px rgba(255,0,0,0.35); z-index: 6;
+    }
+    .placed-block.dragging {
+        cursor: grabbing; opacity: 0.85; z-index: 8;
+    }
+    .ghost-preview {
+        position: fixed; height: 40px;
+        border: 3px solid #000; border-radius: 8px;
+        pointer-events: none; z-index: 999; opacity: 0.65;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 12px; font-weight: bold;
+    }
+    .playhead-line {
+        position: absolute; top: -2px; width: 4px; height: 44px;
+        background: #ff0000; pointer-events: none; z-index: 10; display: none;
+    }
+    .fractions { display: grid; grid-template-columns: repeat(5, 80px); row-gap: 6px; justify-items: center; }
+    .frac-card { height: 88px; }
+    .frac-card.rest-card { width: 64px; height: 56px; background: #fff; font-size: 18px; }
+    .rest-card .frac-line { width: 32px; margin: 2px 0; }
+    .stacked { display: flex; flex-direction: column; align-items: center; font-size: 12px; line-height: 1; }
+    .stacked span:first-child { border-bottom: 2px solid #000; padding: 0 4px 1px; }
+    .center-group, .file-group { display: flex; align-items: center; }
+    .center-group { gap: 40px; }
+    .file-group { gap: 12px; }
+    .file-btn {
+        height: 40px; padding: 0 12px; border: 3px solid #000; border-radius: 8px;
+        background: #fff; color: #000; cursor: pointer;
+        font-family: 'Courier New', Courier, monospace; font-size: 16px; font-weight: bold;
+    }
+    .file-btn.flash { background: #000; color: #fff; }
+</style>
+</head>
+<body>
+
+<div class="app">
+    <div class="header">
+        <div class="cargar-group">
+            <span class="cargar-title">CARGAR</span>
+            <div class="load-slot" id="load-0" onclick="openFile(0)"><span>+</span><input type="file" accept="audio/*" onchange="loadAudio(event,0)"></div>
+            <div class="load-slot" id="load-1" onclick="openFile(1)"><span>+</span><input type="file" accept="audio/*" onchange="loadAudio(event,1)"></div>
+            <div class="load-slot" id="load-2" onclick="openFile(2)"><span>+</span><input type="file" accept="audio/*" onchange="loadAudio(event,2)"></div>
+            <div class="load-slot" id="load-3" onclick="openFile(3)"><span>+</span><input type="file" accept="audio/*" onchange="loadAudio(event,3)"></div>
+            <div class="load-slot" id="load-4" onclick="openFile(4)"><span>+</span><input type="file" accept="audio/*" onchange="loadAudio(event,4)"></div>
+        </div>
+
+        <div class="center-group">
+        <div class="bpm-group">
+            <span class="bpm-title">BPM</span>
+            <input type="number" id="bpm" class="bpm-box" value="120" min="30" max="300">
+        </div>
+
+        <div class="musica-group">
+            <span class="musica-title">MÚSICA</span>
+            <div class="music-slot" id="music-slot" onclick="openMusicFile()">
+                <span id="music-name">+</span>
+                <input type="file" accept="audio/*" onchange="loadMusicAudio(event)">
+            </div>
+            <button class="mute-btn" id="music-mute-btn" onclick="toggleMusicMute()">
+                <svg viewBox="0 0 32 32">
+                    <path d="M10 22.5c0-1.4-1.1-2.5-2.5-2.5S5 21.1 5 22.5 6.1 25 7.5 25 10 23.9 10 22.5zm14-4c0-1.4-1.1-2.5-2.5-2.5S19 17.1 19 18.5s1.1 2.5 2.5 2.5 2.5-1.1 2.5-2.5z" fill="#000"/>
+                    <path d="M10 22.5V8l14-4v14" fill="none" stroke="#000" stroke-width="2.5"/>
+                    <path d="M10 11l14-4" fill="none" stroke="#000" stroke-width="2.5"/>
+                </svg>
+            </button>
+        </div>
+        </div>
+
+        <div class="file-group">
+            <button class="file-btn" onclick="saveProject(this)">GUARDAR</button>
+            <button class="file-btn" onclick="openProject(this)">ABRIR</button>
+            <input type="file" id="project-file" accept=".json" onchange="loadProject(event)" hidden>
+        </div>
+    </div>
+
+    <div class="middle">
+        <div class="fractions">
+            <div class="frac-card f-half" id="frac-16" data-ticks="16"><span>1</span><div class="frac-line"></div><span>2</span></div>
+            <div class="frac-card f-quarter" id="frac-8" data-ticks="8"><span>1</span><div class="frac-line"></div><span>4</span></div>
+            <div class="frac-card f-eighth" id="frac-4" data-ticks="4"><span>1</span><div class="frac-line"></div><span>8</span></div>
+            <div class="frac-card f-sixteenth" id="frac-2" data-ticks="2"><span>1</span><div class="frac-line"></div><span>16</span></div>
+            <div class="frac-card f-thirtysecond" id="frac-1" data-ticks="1"><span>1</span><div class="frac-line"></div><span>32</span></div>
+        </div>
+
+        <div class="transport">
+            <button class="btn-ctrl" id="btn-play" onclick="playLoopCurrentBar()"><svg viewBox="0 0 24 24"><polygon points="6,4 20,12 6,20" fill="#000"/></svg></button>
+            <button class="btn-ctrl" id="btn-play-start" onclick="playFromStart()"><svg viewBox="0 0 24 24"><polygon points="4,5 15,12 4,19" fill="#000"/><rect x="17" y="5" width="3" height="14" fill="#000"/></svg></button>
+            <button class="btn-ctrl" id="btn-stop" onclick="stopPlayback()"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" fill="#000"/></svg></button>
+        </div>
+
+        <div class="actions">
+            <div class="action">
+                <button class="action-btn" onclick="openMenu(this, 'clear')">LIMPIAR</button>
+                <div class="menu" id="menu-clear"></div>
+            </div>
+            <div class="action">
+                <button class="action-btn" onclick="openMenu(this, 'copy')">COPIAR</button>
+                <div class="menu" id="menu-copy"></div>
+            </div>
+            <div class="action">
+                <button class="action-btn" onclick="openMenu(this, 'paste')">PEGAR</button>
+                <div class="menu" id="menu-paste"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="bars-selector" id="bars-selector"></div>
+    <div class="drum-machine" id="drum-machine"></div>
+</div>
+
+<script>
+    const TOTAL_TICKS = 32;
+    const NUM_CELLS = 16;
+    const NUM_BARS = 4;
+
+    const FRAC_META = {
+        16: { label: '1/2',  color: '#ff1a1a' },
+        8:  { label: '1/4',  color: '#ffff00' },
+        4:  { label: '1/8',  color: '#00cc44' },
+        2:  { label: '1/16', color: '#3333ff' },
+        1:  { label: '1/32', color: '#b84dff' }
+    };
+
+    const sounds = [null, null, null, null, null];
+    const soundColors = ['#ff1a1a', '#ffff00', '#00cc44', '#3333ff', '#b84dff'];
+    const voiceSounds = [null, null, null, null];
+
+    // MÚSICA / ACOMPAÑAMIENTO
+    let musicBuffer = null;      // AudioBuffer decodificado
+    let musicName = '';
+    let musicMuted = false;
+    let musicGain = null;        // volumen de la música (0 = silencio)
+
+    // Sonidos ya programados, para poder detenerlos
+    let scheduledSources = [];
+    let tickDur = 0;             // duración de un tick (1/32) en segundos
+    let musicTicks = 32;         // cuántos ticks dura la música (compases completos)
+    let currentPlayBar = 0;
+    let visualFrame = null;
+
+    function createEmptyBar() {
+        return [ {blocks:[]}, {blocks:[]}, {blocks:[]}, {blocks:[]} ];
+    }
+    const barsMemory = [createEmptyBar(), createEmptyBar(), createEmptyBar(), createEmptyBar()];
+    let currentBarIndex = 0;
+    let currentBar = barsMemory[currentBarIndex];
+
+    let activeDrag = null;
+    let selectedBlockId = null;
+    let selectedVoiceSound = null;
+
+    let audioCtx = null;
+    let isPlaying = false;
+    let playMode = null;
+
+    let playStartAudioTime = 0;
+    let nextScheduledTickGlobal = 0;
+    let schedulerTimer = null;
+    let lastVisualPlayBar = -1;
+
+    /* ================= INICIALIZACIÓN ================= */
+    function init() {
+        const sel = document.getElementById('bars-selector');
+        sel.innerHTML = '';
+        for (let i = 0; i < NUM_BARS; i++) {
+            const btn = document.createElement('button');
+            btn.className = 'bar-btn' + (i === currentBarIndex ? ' selected' : '');
+            btn.textContent = i + 1;
+            btn.onclick = () => switchBar(i);
+            sel.appendChild(btn);
+        }
+
+        const dm = document.getElementById('drum-machine');
+        dm.innerHTML = '';
+        for (let v = 0; v < 4; v++) {
+            const row = document.createElement('div');
+            row.className = 'voice-row';
+
+            const num = document.createElement('div');
+            num.className = 'voice-num';
+            num.textContent = v + 1;
+            row.appendChild(num);
+
+            const slot = document.createElement('div');
+            slot.className = 'voice-sound';
+            slot.id = `voice-sound-${v}`;
+            slot.textContent = 'SONIDO';
+            slot.addEventListener('mousedown', (ev) => onVoiceSoundMouseDown(ev, v));
+            row.appendChild(slot);
+
+            const track = document.createElement('div');
+            track.className = 'track';
+            track.id = `track-${v}`;
+            for (let c = 0; c < NUM_CELLS; c++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                track.appendChild(cell);
+            }
+            const layer = document.createElement('div');
+            layer.className = 'blocks-layer';
+            layer.id = `layer-${v}`;
+            track.appendChild(layer);
+
+            const ph = document.createElement('div');
+            ph.className = 'playhead-line';
+            ph.id = `ph-${v}`;
+            track.appendChild(ph);
+
+            row.appendChild(track);
+            dm.appendChild(row);
+        }
+
+        // Crea los silencios: una copia blanca de cada fracción
+        document.querySelectorAll('.frac-card').forEach(card => {
+            const rest = card.cloneNode(true);
+            rest.className = 'frac-card rest-card';
+            rest.removeAttribute('id');
+            rest.dataset.rest = 'si';
+            card.parentElement.appendChild(rest);
+        });
+        document.querySelectorAll('.frac-card').forEach(card => {
+            card.addEventListener('mousedown', onFracMouseDown);
+        });
+        window.addEventListener('mousemove', onWindowMouseMove);
+        window.addEventListener('mouseup', onWindowMouseUp);
+        document.addEventListener('mousedown', onDocumentMouseDown, true);
+        window.addEventListener('keydown', onKeyDown);
+
+        // Al cambiar el BPM mientras suena, reiniciar el reloj
+        document.getElementById('bpm').addEventListener('change', () => {
+            if (isPlaying) restartLoopClock(playMode === 'loopBar' ? currentBarIndex : lastVisualPlayBar);
+        });
+        // Al cambiar de pestaña, programar de inmediato los siguientes sonidos
+        document.addEventListener('visibilitychange', () => {
+            if (!isPlaying) return;
+            clearTimeout(schedulerTimer);
+            scheduleAhead();
+        });
+
+        updateVoiceSoundUI();
+        renderAllVoices();
+    }
+
+    /* ================= LIMPIAR, COPIAR, PEGAR ================= */
+    let clipboard = null;   // lo último que se copió
+
+    function flash(btn) {
+        btn.classList.add('flash');
+        setTimeout(() => btn.classList.remove('flash'), 180);
+    }
+
+    function closeMenus() {
+        document.querySelectorAll('.menu').forEach(m => {
+            m.classList.remove('open');
+            m.innerHTML = '';
+        });
+    }
+
+    function makeMenuButton(text, onClick) {
+        const btn = document.createElement('button');
+        btn.className = 'menu-btn';
+        btn.textContent = text;
+        btn.onclick = () => { flash(btn); onClick(); };
+        return btn;
+    }
+
+    // Fila "VOZ" con los números 1, 2, 3 y 4 hacia el lado
+    function makeVoiceRow(action, startOpen) {
+        const row = document.createElement('div');
+        row.className = 'menu-row';
+        const numbers = document.createElement('div');
+        numbers.className = 'numbers' + (startOpen ? ' open' : '');
+        for (let v = 0; v < 4; v++) {
+            numbers.appendChild(makeMenuButton(v + 1, () => finish(() => action(v))));
+        }
+        row.appendChild(makeMenuButton('VOZ', () => numbers.classList.add('open')));
+        row.appendChild(numbers);
+        return row;
+    }
+
+    // Espera a que se vea el color negro, hace la acción y cierra el menú
+    function finish(action) {
+        setTimeout(() => { action(); closeMenus(); }, 180);
+    }
+
+    function openMenu(btn, type) {
+        flash(btn);
+        const menu = document.getElementById(`menu-${type}`);
+        const wasOpen = menu.classList.contains('open');
+        closeMenus();
+        if (wasOpen) return;
+
+        if (type === 'paste') {
+            if (!clipboard) return;                        // no hay nada copiado
+            if (clipboard.type === 'all') { pasteAll(); return; }
+            menu.appendChild(makeVoiceRow(pasteVoice, true));
+        } else {
+            menu.appendChild(makeVoiceRow(type === 'clear' ? clearVoice : copyVoice, false));
+            menu.appendChild(makeMenuButton('TODO', () => finish(type === 'clear' ? clearAll : copyAll)));
+        }
+        menu.classList.add('open');
+    }
+
+    // Copia solo el ritmo: dónde empieza cada fracción y cuánto dura
+    function copyBlocks(blocks) {
+        return blocks.map(b => ({ start: b.start, len: b.len, rest: b.rest }));
+    }
+
+    function newBlocks(blocks) {
+        return blocks.map(b => ({ id: Date.now() + Math.random(), start: b.start, len: b.len, rest: b.rest }));
+    }
+
+    function refreshBar() {
+        selectedBlockId = null;
+        renderAllVoices();
+    }
+
+    function clearVoice(v) { currentBar[v].blocks = []; refreshBar(); }
+    function clearAll() { currentBar.forEach(voice => voice.blocks = []); refreshBar(); }
+
+    function copyVoice(v) {
+        clipboard = { type: 'voice', blocks: copyBlocks(currentBar[v].blocks) };
+    }
+    function copyAll() {
+        clipboard = { type: 'all', voices: currentBar.map(voice => copyBlocks(voice.blocks)) };
+    }
+
+    // Pegar reemplaza lo que había en el destino
+    function pasteVoice(v) {
+        currentBar[v].blocks = newBlocks(clipboard.blocks);
+        refreshBar();
+    }
+    function pasteAll() {
+        currentBar.forEach((voice, v) => voice.blocks = newBlocks(clipboard.voices[v]));
+        refreshBar();
+    }
+
+    /* ================= GUARDAR Y ABRIR ================= */
+    // Guarda en un archivo solo las fracciones y silencios de los 4 compases
+    function saveProject(btn) {
+        flash(btn);
+        const bars = barsMemory.map(bar => bar.map(voice => copyBlocks(voice.blocks)));
+        const file = new Blob([JSON.stringify({ bars })], { type: 'application/json' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(file);
+        link.download = 'fracciones.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }
+
+    function openProject(btn) {
+        flash(btn);
+        document.getElementById('project-file').click();
+    }
+
+    async function loadProject(e) {
+        const file = e.target.files[0];
+        e.target.value = '';          // permite abrir el mismo archivo otra vez
+        if (!file) return;
+        try {
+            const data = JSON.parse(await file.text());
+            const bars = data.bars.map(bar => bar.map(blocks => ({ blocks: newBlocks(blocks) })));
+            if (bars.length !== NUM_BARS || bars.some(bar => bar.length !== 4)) throw new Error();
+            bars.forEach((bar, i) => barsMemory[i] = bar);
+        } catch (err) {
+            alert('Este archivo no es un guardado válido.');
+            return;
+        }
+        currentBar = barsMemory[currentBarIndex];
+        refreshBar();
+    }
+
+    /* ================= MÚSICA / ACOMPAÑAMIENTO ================= */
+    function openMusicFile() {
+        document.querySelector('#music-slot input').click();
+    }
+
+    function loadMusicAudio(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        ensureAudio();
+        const reader = new FileReader();
+        reader.onload = async () => {
+            try {
+                const arrayBuffer = reader.result;
+                musicBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+                musicName = file.name.substring(0, 6);
+                musicMuted = false;
+                document.getElementById('music-mute-btn').classList.remove('muted');
+
+                const slot = document.getElementById('music-slot');
+                slot.style.backgroundColor = '#e0e0ff';
+                document.getElementById('music-name').textContent = musicName;
+
+                if (isPlaying) restartLoopClock(playMode === 'loopBar' ? currentBarIndex : lastVisualPlayBar);
+            } catch (err) {
+                console.warn('No se pudo decodificar el audio:', err);
+            }
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    function toggleMusicMute() {
+        if (!musicBuffer) return;
+        musicMuted = !musicMuted;
+        document.getElementById('music-mute-btn').classList.toggle('muted', musicMuted);
+
+        // La música sigue avanzando en silencio, así no pierde la sincronía
+        if (musicGain) musicGain.gain.value = musicMuted ? 0 : 0.7;
+    }
+
+    // Reproduce un sonido en el instante exacto del reloj de audio
+    function playAt(buffer, time, output) {
+        const source = audioCtx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(output);
+        source.start(time);
+        scheduledSources.push(source);
+        source.onended = () => {
+            scheduledSources = scheduledSources.filter(s => s !== source);
+        };
+        return source;
+    }
+
+    function stopAllSources() {
+        scheduledSources.forEach(source => source.stop());
+        scheduledSources = [];
+    }
+
+    // La música se lanza de nuevo al comienzo de un compás, sin usar loop
+    function scheduleMusic(time) {
+        if (!musicBuffer) return;
+        if (!musicGain) {
+            musicGain = audioCtx.createGain();
+            musicGain.connect(audioCtx.destination);
+        }
+        musicGain.gain.value = musicMuted ? 0 : 0.7;
+        const source = playAt(musicBuffer, time, musicGain);
+        source.stop(time + musicTicks * tickDur);
+    }
+
+    /* ================= CAMBIO MANUAL DE COMPÁS ================= */
+    function switchBar(index) {
+        if (index === currentBarIndex) return;
+        currentBarIndex = index;
+        currentBar = barsMemory[currentBarIndex];
+        selectedBlockId = null;
+        selectedVoiceSound = null;
+        updateBarButtons();
+        updateVoiceSoundUI();
+        renderAllVoices();
+
+        if (isPlaying && playMode === 'loopBar') {
+            restartLoopClock(currentBarIndex);
+        }
+    }
+
+    function updateBarButtons() {
+        document.querySelectorAll('.bar-btn').forEach((b, idx) => {
+            b.classList.toggle('selected', idx === currentBarIndex);
+        });
+    }
+
+    /* ================= CARGAR SONIDOS ================= */
+    function openFile(i) {
+        document.querySelector(`#load-${i} input`).click();
+    }
+
+    async function loadAudio(e, i) {
+        const file = e.target.files[0];
+        if (!file) return;
+        ensureAudio();
+        let buffer;
+        try {
+            buffer = await audioCtx.decodeAudioData(await file.arrayBuffer());
+        } catch (err) {
+            alert('No se pudo leer este archivo de audio.');
+            return;
+        }
+        sounds[i] = { buffer, name: file.name.substring(0, 5), color: soundColors[i] };
+
+        const slot = document.getElementById(`load-${i}`);
+        slot.style.backgroundColor = soundColors[i];
+        slot.innerHTML = `<span>${file.name.substring(0, 5)}</span><input type="file" accept="audio/*" onchange="loadAudio(event,${i})">`;
+        slot.style.cursor = 'grab';
+        updateVoiceSoundUI();
+
+        slot.onmousedown = (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const ghost = document.createElement('div');
+            ghost.style.cssText = `
+                width:52px;height:42px;border:3px solid #000;border-radius:8px;
+                background:${soundColors[i]};display:flex;align-items:center;justify-content:center;
+                font-size:11px;font-weight:bold;position:fixed;pointer-events:none;z-index:9999;opacity:0.8;
+            `;
+            ghost.textContent = file.name.substring(0, 5);
+            document.body.appendChild(ghost);
+            activeDrag = { type: 'sound', soundIndex: i, ghost };
+            moveGhost(ev.clientX, ev.clientY);
+        };
+    }
+
+    function updateVoiceSoundUI() {
+        for (let v = 0; v < 4; v++) {
+            const slot = document.getElementById(`voice-sound-${v}`);
+            const sIdx = voiceSounds[v];
+            if (sIdx !== null && sounds[sIdx]) {
+                slot.style.backgroundColor = sounds[sIdx].color;
+                slot.textContent = sounds[sIdx].name;
+            } else {
+                slot.style.backgroundColor = '#fff';
+                slot.textContent = 'SONIDO';
+            }
+            slot.classList.toggle('selected', selectedVoiceSound === v);
+        }
+    }
+
+    function onVoiceSoundMouseDown(ev, v) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (voiceSounds[v] !== null) {
+            selectedVoiceSound = (selectedVoiceSound === v) ? null : v;
+            selectedBlockId = null;
+            updateVoiceSoundUI();
+            renderAllVoices();
+        }
+    }
+
+    /* ================= ARRASTRE FRACCIONES ================= */
+    function onFracMouseDown(ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const card = ev.currentTarget;
+        const ticks = parseInt(card.dataset.ticks);
+        const meta = FRAC_META[ticks];
+
+        const trackSample = document.getElementById('track-0');
+        const trackWidth = trackSample ? trackSample.getBoundingClientRect().width : 1000;
+        const ghostWidth = (ticks / TOTAL_TICKS) * trackWidth;
+
+        const ghost = document.createElement('div');
+        ghost.className = 'ghost-preview';
+        const rest = card.dataset.rest === 'si';
+        ghost.style.backgroundColor = rest ? '#fff' : meta.color;
+        ghost.style.width = ghostWidth + 'px';
+        ghost.innerHTML = blockLabel(ticks);
+        document.body.appendChild(ghost);
+
+        activeDrag = { type: 'newFrac', ticks, meta, ghost, rest };
+        moveGhost(ev.clientX, ev.clientY);
+    }
+
+    function moveGhost(x, y) {
+        if (!activeDrag || !activeDrag.ghost) return;
+        const g = activeDrag.ghost;
+        const h = g.getBoundingClientRect().height || 40;
+        g.style.left = x + 'px';
+        g.style.top = (y - h / 2) + 'px';
+    }
+
+    function onPlacedBlockMouseDown(ev, voiceIndex, block, el) {
+        ev.preventDefault();
+        ev.stopPropagation();
+
+        selectedVoiceSound = null;
+        if (selectedBlockId !== block.id) {
+            selectedBlockId = block.id;
+            renderAllVoices();
+            updateVoiceSoundUI();
+            const layer = document.getElementById(`layer-${voiceIndex}`);
+            const child = Array.from(layer.children).find(c => c.dataset.blockId == block.id);
+            el = child || el;
+        }
+
+        const track = document.getElementById(`track-${voiceIndex}`);
+        const rect = track.getBoundingClientRect();
+        const pointerTick = ((ev.clientX - rect.left) / rect.width) * TOTAL_TICKS;
+        const grabOffset = pointerTick - block.start;
+
+        activeDrag = { type: 'moveBlock', voiceIndex, block, rect, grabOffset, moved: false, startX: ev.clientX };
+        if (el) el.classList.add('dragging');
+    }
+
+    function onWindowMouseMove(ev) {
+        if (!activeDrag) return;
+        if (activeDrag.type === 'newFrac' || activeDrag.type === 'sound') {
+            moveGhost(ev.clientX, ev.clientY);
+            return;
+        }
+        if (activeDrag.type === 'moveBlock') {
+            const { voiceIndex, block, rect, grabOffset } = activeDrag;
+            if (Math.abs(ev.clientX - activeDrag.startX) > 3) activeDrag.moved = true;
+            if (!activeDrag.moved) return;
+
+            const relX = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+            let newStart = Math.round((relX * TOTAL_TICKS) - grabOffset);
+            if (newStart < 0) newStart = 0;
+            if (newStart + block.len > TOTAL_TICKS) newStart = TOTAL_TICKS - block.len;
+
+            if (isRangeFree(voiceIndex, newStart, block.len, block.id)) {
+                block.start = newStart;
+                renderVoice(voiceIndex);
+            } else {
+                const nearest = findNearestFreeSlot(voiceIndex, newStart, block.len, block.id);
+                if (nearest !== null && nearest !== block.start) {
+                    block.start = nearest;
+                    renderVoice(voiceIndex);
+                }
+            }
+        }
+    }
+
+    function onWindowMouseUp(ev) {
+        if (!activeDrag) return;
+        if (activeDrag.type === 'newFrac') {
+            const ticks = activeDrag.ticks;
+            for (let v = 0; v < 4; v++) {
+                const track = document.getElementById(`track-${v}`);
+                const rect = track.getBoundingClientRect();
+                if (ev.clientX >= rect.left && ev.clientX <= rect.right + 100 &&
+                    ev.clientY >= rect.top - 20 && ev.clientY <= rect.bottom + 20) {
+                    const relX = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+                    let startTick = Math.round(relX * TOTAL_TICKS);
+                    if (startTick + ticks > TOTAL_TICKS) startTick = TOTAL_TICKS - ticks;
+                    if (startTick < 0) startTick = 0;
+
+                    const safeStart = findNearestFreeSlot(v, startTick, ticks);
+                    if (safeStart !== null) {
+                        const newBlock = { id: Date.now() + Math.random(), start: safeStart, len: ticks, rest: activeDrag.rest };
+                        currentBar[v].blocks.push(newBlock);
+                        selectedBlockId = newBlock.id;
+                        selectedVoiceSound = null;
+                        renderAllVoices();
+                        updateVoiceSoundUI();
+                    }
+                    break;
+                }
+            }
+            if (activeDrag.ghost) activeDrag.ghost.remove();
+        } else if (activeDrag.type === 'sound') {
+            for (let v = 0; v < 4; v++) {
+                const slot = document.getElementById(`voice-sound-${v}`);
+                const rect = slot.getBoundingClientRect();
+                if (ev.clientX >= rect.left && ev.clientX <= rect.right &&
+                    ev.clientY >= rect.top && ev.clientY <= rect.bottom) {
+                    voiceSounds[v] = activeDrag.soundIndex;
+                    updateVoiceSoundUI();
+                    break;
+                }
+            }
+            if (activeDrag.ghost) activeDrag.ghost.remove();
+        } else if (activeDrag.type === 'moveBlock') {
+            renderVoice(activeDrag.voiceIndex);
+        }
+        activeDrag = null;
+    }
+
+    function onDocumentMouseDown(ev) {
+        if (!ev.target.closest('.action')) closeMenus();
+        const isBlock = ev.target.closest('.placed-block');
+        const isVoiceSound = ev.target.closest('.voice-sound');
+        const isBarBtn = ev.target.closest('.bar-btn');
+        if (!isBlock && !isVoiceSound && !isBarBtn) {
+            if (selectedBlockId !== null || selectedVoiceSound !== null) {
+                selectedBlockId = null;
+                selectedVoiceSound = null;
+                renderAllVoices();
+                updateVoiceSoundUI();
+            }
+        }
+    }
+
+    function onKeyDown(ev) {
+        if ((ev.key === 'Delete' || ev.key === 'Backspace')) {
+            if (selectedBlockId !== null) {
+                ev.preventDefault();
+                for (let v = 0; v < 4; v++) {
+                    currentBar[v].blocks = currentBar[v].blocks.filter(b => b.id !== selectedBlockId);
+                }
+                selectedBlockId = null;
+                renderAllVoices();
+            } else if (selectedVoiceSound !== null) {
+                ev.preventDefault();
+                voiceSounds[selectedVoiceSound] = null;
+                selectedVoiceSound = null;
+                updateVoiceSoundUI();
+            }
+        }
+    }
+
+    function isRangeFree(voiceIndex, start, len, ignoreId = null) {
+        if (start < 0 || start + len > TOTAL_TICKS) return false;
+        const blocks = currentBar[voiceIndex].blocks;
+        for (const b of blocks) {
+            if (ignoreId && b.id === ignoreId) continue;
+            if (start < b.start + b.len && start + len > b.start) return false;
+        }
+        return true;
+    }
+
+    function findNearestFreeSlot(voiceIndex, desiredStart, len, ignoreId = null) {
+        for (let offset = 0; offset <= TOTAL_TICKS; offset++) {
+            const s1 = desiredStart + offset;
+            if (isRangeFree(voiceIndex, s1, len, ignoreId)) return s1;
+            if (offset > 0) {
+                const s2 = desiredStart - offset;
+                if (isRangeFree(voiceIndex, s2, len, ignoreId)) return s2;
+            }
+        }
+        return null;
+    }
+
+    // Texto de una fracción. La de 1/32 es angosta: va un número sobre otro
+    function blockLabel(len) {
+        if (len > 1) return FRAC_META[len].label;
+        return '<span class="stacked"><span>1</span><span>32</span></span>';
+    }
+
+    function renderAllVoices() {
+        for (let v = 0; v < 4; v++) renderVoice(v);
+    }
+
+    function renderVoice(v) {
+        const layer = document.getElementById(`layer-${v}`);
+        if (!layer) return;
+        layer.innerHTML = '';
+        currentBar[v].blocks.forEach(b => {
+            const meta = FRAC_META[b.len];
+            const div = document.createElement('div');
+            div.className = 'placed-block' + (b.id === selectedBlockId ? ' selected' : '');
+            div.dataset.blockId = b.id;
+            div.style.backgroundColor = b.rest ? '#fff' : meta.color;
+            div.style.left = `${(b.start / TOTAL_TICKS) * 100}%`;
+            div.style.width = `${(b.len / TOTAL_TICKS) * 100}%`;
+            div.innerHTML = blockLabel(b.len);
+            div.addEventListener('mousedown', (ev) => onPlacedBlockMouseDown(ev, v, b, div));
+            layer.appendChild(div);
+        });
+    }
+
+    /* ================= RELOJ MAESTRO ================= */
+    function tickDurationSec() {
+        const bpm = Math.max(30, Math.min(300, parseFloat(document.getElementById('bpm').value) || 120));
+        return (60 / bpm) / 8;
+    }
+
+    function setActiveButton(btnId) {
+        ['btn-play', 'btn-play-start', 'btn-stop'].forEach(id => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.toggle('active', id === btnId);
+        });
+    }
+
+    function ensureAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function restartLoopClock(startBarIdx) {
+        clearTimeout(schedulerTimer);
+        cancelAnimationFrame(visualFrame);
+        stopAllSources();
+
+        currentPlayBar = startBarIdx;
+        lastVisualPlayBar = startBarIdx;
+        tickDur = tickDurationSec();
+        if (musicBuffer) {
+            const bars = Math.max(1, Math.round(musicBuffer.duration / (tickDur * TOTAL_TICKS)));
+            musicTicks = bars * TOTAL_TICKS;
+        }
+        playStartAudioTime = audioCtx.currentTime + 0.05;
+        nextScheduledTickGlobal = 0;
+
+        scheduleAhead();
+        visualFrame = requestAnimationFrame(visualLoop);
+    }
+
+    function playLoopCurrentBar() {
+        ensureAudio();
+        if (schedulerTimer) clearTimeout(schedulerTimer);
+        isPlaying = true;
+        playMode = 'loopBar';
+        setActiveButton('btn-play');
+        showPlayheads(true);
+        restartLoopClock(currentBarIndex);
+    }
+
+    function playFromStart() {
+        ensureAudio();
+        if (schedulerTimer) clearTimeout(schedulerTimer);
+        isPlaying = true;
+        playMode = 'allBars';
+        setActiveButton('btn-play-start');
+        showPlayheads(true);
+
+        currentBarIndex = 0;
+        currentBar = barsMemory[0];
+        selectedBlockId = null;
+        selectedVoiceSound = null;
+        updateBarButtons();
+        updateVoiceSoundUI();
+        renderAllVoices();
+        restartLoopClock(0);
+    }
+
+    function scheduleAhead() {
+        if (!isPlaying) return;
+        // Con la pestaña oculta el navegador es más lento: programar más adelante
+        const lookAhead = document.hidden ? 1.5 : 0.12;
+        const now = audioCtx.currentTime;
+
+        while (true) {
+            const tickTime = playStartAudioTime + nextScheduledTickGlobal * tickDur;
+            if (tickTime > now + lookAhead) break;
+
+            const tickInBar = nextScheduledTickGlobal % TOTAL_TICKS;
+            let barIdx = currentPlayBar;
+            if (playMode === 'allBars') {
+                barIdx = (currentPlayBar + Math.floor(nextScheduledTickGlobal / TOTAL_TICKS)) % NUM_BARS;
+            }
+            // Si el navegador se atrasó mucho, saltar lo ya pasado
+            if (tickTime >= now - 0.05) {
+                scheduleTick(barIdx, tickInBar, tickTime);
+                if (nextScheduledTickGlobal % musicTicks === 0) scheduleMusic(tickTime);
+            }
+            nextScheduledTickGlobal++;
+        }
+        schedulerTimer = setTimeout(scheduleAhead, 20);
+    }
+
+    function scheduleTick(barIdx, tick, time) {
+        const bar = barsMemory[barIdx];
+        for (let v = 0; v < 4; v++) {
+            const sIdx = voiceSounds[v];
+            if (sIdx === null || !sounds[sIdx]) continue;
+            if (bar[v].blocks.some(b => b.start === tick && !b.rest)) {
+                const gain = audioCtx.createGain();
+                gain.gain.value = 0.85;
+                gain.connect(audioCtx.destination);
+                playAt(sounds[sIdx].buffer, time, gain);
+            }
+        }
+    }
+
+    function stopPlayback() {
+        isPlaying = false;
+        playMode = null;
+        clearTimeout(schedulerTimer);
+        cancelAnimationFrame(visualFrame);
+        schedulerTimer = null;
+        nextScheduledTickGlobal = 0;
+        stopAllSources();
+        setActiveButton('btn-stop');
+        showPlayheads(false);
+    }
+
+    function showPlayheads(show) {
+        for (let v = 0; v < 4; v++) {
+            const ph = document.getElementById(`ph-${v}`);
+            if (ph) ph.style.display = show ? 'block' : 'none';
+        }
+    }
+
+    function visualLoop() {
+        if (!isPlaying) return;
+        const now = audioCtx.currentTime;
+        const totalTicks = Math.max(0, (now - playStartAudioTime) / tickDur);
+
+        if (playMode === 'allBars') {
+            const barToShow = (currentPlayBar + Math.floor(totalTicks / TOTAL_TICKS)) % NUM_BARS;
+            if (barToShow !== lastVisualPlayBar) {
+                lastVisualPlayBar = barToShow;
+                currentBarIndex = barToShow;
+                currentBar = barsMemory[currentBarIndex];
+                selectedBlockId = null;
+                selectedVoiceSound = null;
+                updateBarButtons();
+                updateVoiceSoundUI();
+                renderAllVoices();
+            }
+        }
+
+        const elapsedTicks = totalTicks % TOTAL_TICKS;
+        const posPercent = (elapsedTicks / TOTAL_TICKS) * 100;
+        for (let v = 0; v < 4; v++) {
+            const ph = document.getElementById(`ph-${v}`);
+            if (ph) ph.style.left = `calc(${posPercent}% - 2px)`;
+        }
+        visualFrame = requestAnimationFrame(visualLoop);
+    }
+
+    window.onload = init;
+</script>
+</body>
+</html>
